@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+.DS_Store
+.vscode
+.env
+.env.*
+
+# Reference clone of the proprietary upstream app. Not our code; do not redistribute.
+typingmind-upstream/
