@@ -5,6 +5,8 @@ import { PromptLibrary } from './components/PromptLibrary';
 import { Characters } from './components/Characters';
 import { Agents } from './components/Agents';
 import { Tools } from './components/Tools';
+import { Knowledge } from './components/Knowledge';
+import { Memory } from './components/Memory';
 import { Settings } from './components/Settings';
 import { useStore } from './store/useStore';
 
@@ -42,6 +44,8 @@ export function App() {
       {view === 'characters' && <Characters />}
       {view === 'agents' && <Agents />}
       {view === 'tools' && <Tools />}
+      {view === 'knowledge' && <Knowledge />}
+      {view === 'memory' && <Memory />}
       {view === 'settings' && <Settings />}
     </div>
   );

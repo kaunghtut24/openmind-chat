@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Download,
   GitFork,
   MessageSquarePlus,
@@ -17,6 +18,7 @@ import { attachmentsToPrompt } from '../lib/files';
 import { downloadText } from '../lib/utils';
 import { MessageBubble } from './MessageBubble';
 import { Composer } from './Composer';
+import { Modal } from './Modal';
 import type { Attachment, ModelConfig } from '../types';
 
 const MAX_TOOL_ROUNDS = 6;
@@ -57,6 +59,7 @@ export function ChatView() {
   const characters = useStore((s) => s.characters);
   const plugins = useStore((s) => s.plugins);
   const agents = useStore((s) => s.agents);
+  const knowledge = useStore((s) => s.knowledge);
   const toolSettings = useStore((s) => s.toolSettings);
   const settings = useStore((s) => s.settings);
   const createChat = useStore((s) => s.createChat);
@@ -74,6 +77,7 @@ export function ChatView() {
   const [streamText, setStreamText] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [abort, setAbort] = useState<AbortController | null>(null);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const runRef = useRef<((chatId: string, model: ModelConfig | undefined) => void) | null>(null);
 
@@ -117,6 +121,16 @@ export function ChatView() {
         toolResult: m.toolResult,
       }));
 
+    const systemParts = [target.systemPrompt];
+    if (state.memory.length) {
+      systemParts.push(`Facts to remember about the user:\n${state.memory.map((fact, i) => `${i + 1}. ${fact}`).join('\n')}`);
+    }
+    for (const id of target.knowledgeIds ?? []) {
+      const item = state.knowledge.find((k) => k.id === id);
+      if (item) systemParts.push(`Knowledge — ${item.name}:\n${item.content}`);
+    }
+    const system = systemParts.filter(Boolean).join('\n\n');
+
     const controller = new AbortController();
     setAbort(controller);
     if (round === 0) setStreaming(true);
@@ -126,7 +140,7 @@ export function ChatView() {
     try {
       const result = await streamChat({
         model: usedModel,
-        system: target.systemPrompt,
+        system,
         messages: wire,
         tools: toolsFor(target),
         signal: controller.signal,
@@ -205,6 +219,16 @@ export function ChatView() {
     void runCompletion(chat.id, model);
   };
 
+  const editMessage = (id: string, content: string) => {
+    if (!chat || !model) return;
+    const idx = chat.messages.findIndex((m) => m.id === id);
+    if (idx < 0 || !content.trim()) return;
+    patchChat(chat.id, {
+      messages: chat.messages.slice(0, idx + 1).map((m, i) => (i === idx ? { ...m, content: content.trim(), attachments: undefined } : m)),
+    });
+    void runCompletion(chat.id, model);
+  };
+
   const exportChat = () => {
     if (!chat) return;
     const md = [`# ${chat.title}`, '', `> Model: ${model?.name ?? 'unknown'}`, '']
@@ -272,6 +296,9 @@ export function ChatView() {
         <button className="icon-btn" onClick={() => togglePin(chat.id)} title={chat.pinned ? t('unpin') : t('pin')}>
           <Pin size={16} className={chat.pinned ? 'text-accent-500' : ''} fill={chat.pinned ? 'currentColor' : 'none'} />
         </button>
+        <button className="icon-btn" onClick={() => setKnowledgeOpen(true)} title="Attach knowledge">
+          <BookOpen size={16} />
+        </button>
         <button className="icon-btn" onClick={() => forkChat(chat.id)} title={t('fork')}>
           <GitFork size={16} />
         </button>
@@ -317,6 +344,7 @@ export function ChatView() {
               key={m.id}
               message={m}
               onRegenerate={m.role === 'assistant' && i === chat.messages.length - 1 ? regenerate : undefined}
+              onEdit={m.role === 'user' ? (content) => editMessage(m.id, content) : undefined}
             />
           ))}
           {streaming && <MessageBubble message={makeMessage('assistant', streamText, { model: model?.name })} streaming />}
@@ -325,6 +353,37 @@ export function ChatView() {
       </div>
 
       <Composer onSend={send} streaming={streaming} onStop={() => abort?.abort()} disabled={needsKey} />
+
+      <Modal open={knowledgeOpen} onClose={() => setKnowledgeOpen(false)} title="Attach knowledge">
+        {knowledge.length === 0 ? (
+          <p className="text-sm text-ink-400">No knowledge entries yet. Create one in the Knowledge page.</p>
+        ) : (
+          <div className="space-y-2">
+            {knowledge.map((item) => {
+              const checked = !!chat.knowledgeIds?.includes(item.id);
+              return (
+                <label key={item.id} className="card flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 accent-accent-500"
+                    checked={checked}
+                    onChange={() => {
+                      const next = checked
+                        ? (chat.knowledgeIds ?? []).filter((x) => x !== item.id)
+                        : [...(chat.knowledgeIds ?? []), item.id];
+                      patchChat(chat.id, { knowledgeIds: next });
+                    }}
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{item.name}</span>
+                    <span className="block text-xs text-ink-400">{item.description || `${item.content.length} characters`}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </Modal>
     </main>
   );
 }

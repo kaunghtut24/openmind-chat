@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import {
+  BookMarked,
   BookOpen,
   Bot,
+  Brain,
   ChevronsLeft,
   Ellipsis,
   Folder as FolderIcon,
@@ -129,6 +131,12 @@ export function Sidebar() {
         <button className="icon-btn" onClick={() => setView('tools')} aria-label="Tools and plugins">
           <Wrench size={18} />
         </button>
+        <button className="icon-btn" onClick={() => setView('knowledge')} aria-label="Knowledge">
+          <BookMarked size={18} />
+        </button>
+        <button className="icon-btn" onClick={() => setView('memory')} aria-label="Memory">
+          <Brain size={18} />
+        </button>
         <button className="icon-btn mt-auto" onClick={() => setView('settings')} aria-label={t('settings')}>
           <Settings size={18} />
         </button>
@@ -210,12 +218,14 @@ export function Sidebar() {
         )}
       </div>
 
-      <div className="grid grid-cols-5 gap-0.5 border-t border-ink-200 p-1.5 dark:border-ink-800">
+      <div className="grid grid-cols-4 gap-0.5 border-t border-ink-200 p-1.5 dark:border-ink-800">
         {([
           ['prompts', BookOpen, t('prompts')],
           ['characters', Bot, t('characters')],
           ['agents', Sparkles, 'Agents'],
           ['tools', Wrench, 'Tools'],
+          ['knowledge', BookMarked, 'Knowledge'],
+          ['memory', Brain, 'Memory'],
           ['settings', Settings, t('settings')],
         ] as const).map(([name, Icon, label]) => (
           <button

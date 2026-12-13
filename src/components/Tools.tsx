@@ -7,6 +7,41 @@ import { executeTool, safeToolName } from '../lib/tools';
 import { Modal } from './Modal';
 import type { PluginConfig, PluginParameter } from '../types';
 
+const PRESETS: Array<{ label: string; plugin: Omit<PluginConfig, 'id' | 'createdAt'>; headers: string }> = [
+  {
+    label: 'Image generation (OpenAI)',
+    plugin: {
+      name: 'generate_image',
+      description: 'Generate an image from a text prompt and return its URL. Use when the user asks for an image or illustration.',
+      endpoint: 'https://api.openai.com/v1/images/generations',
+      method: 'POST',
+      headers: {},
+      parameters: [
+        { name: 'prompt', type: 'string', description: 'Detailed description of the image', required: true },
+        { name: 'size', type: 'string', description: '1024x1024, 1024x1792, or 1792x1024', required: false },
+      ],
+      enabled: true,
+    },
+    headers: 'Authorization: Bearer YOUR_OPENAI_KEY',
+  },
+  {
+    label: 'Web search (Tavily)',
+    plugin: {
+      name: 'tavily_search',
+      description: 'Search the web for current information, news, and facts.',
+      endpoint: 'https://api.tavily.com/search',
+      method: 'POST',
+      headers: {},
+      parameters: [
+        { name: 'api_key', type: 'string', description: 'Tavily API key', required: true },
+        { name: 'query', type: 'string', description: 'Search query', required: true },
+      ],
+      enabled: true,
+    },
+    headers: 'Content-Type: application/json',
+  },
+];
+
 const emptyPlugin = (): Omit<PluginConfig, 'id' | 'createdAt'> => ({
   name: '',
   description: '',
@@ -90,6 +125,13 @@ export function Tools() {
     };
     setTestResult(await executeTool(candidate.name, sample, [candidate], toolSettings));
     setTesting(false);
+  };
+
+  const applyPreset = (preset: (typeof PRESETS)[number]) => {
+    setEditing('new');
+    setDraft({ ...preset.plugin, parameters: preset.plugin.parameters.map((x) => ({ ...x })) });
+    setHeaderText(preset.headers);
+    setTestResult('');
   };
 
   const builtins = [
@@ -179,6 +221,15 @@ export function Tools() {
             <p className="text-xs text-ink-400">DuckDuckGo uses its instant-answer API; for full search results configure Tavily or Brave.</p>
           </div>
         )}
+
+        <div className="mt-6">
+          <h2 className="mb-3 text-sm font-semibold text-ink-500 dark:text-ink-400">Plugin presets</h2>
+          <div className="flex flex-wrap gap-2">
+            {PRESETS.map((preset) => (
+              <button key={preset.label} className="btn" onClick={() => applyPreset(preset)}><Plus size={14} /> {preset.label}</button>
+            ))}
+          </div>
+        </div>
 
         <h2 className="mb-3 mt-8 text-sm font-semibold text-ink-500 dark:text-ink-400">Plugins ({plugins.length})</h2>
         {plugins.length === 0 ? (

@@ -7,6 +7,7 @@ import type {
   Character,
   Chat,
   Folder,
+  Knowledge,
   Message,
   ModelConfig,
   PluginConfig,
@@ -17,6 +18,7 @@ import type {
   ViewName,
 } from '../types';
 import { uid } from '../lib/utils';
+import { parseChatgptExport } from '../lib/importChat';
 
 const idbStorage = {
   getItem: async (name: string): Promise<string | null> => (await get<string>(name)) ?? null,
@@ -92,6 +94,7 @@ function newChat(character?: Character, systemPrompt?: string, modelId?: string,
     systemPrompt: agent ? buildAgentSystemPrompt(agent) : (character?.systemPrompt ?? systemPrompt),
     modelId: agent?.modelId ?? modelId,
     agentId: agent?.id,
+    knowledgeIds: agent?.knowledgeIds ? [...agent.knowledgeIds] : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -111,6 +114,8 @@ interface AppState {
   characters: Character[];
   plugins: PluginConfig[];
   agents: Agent[];
+  knowledge: Knowledge[];
+  memory: string[];
   toolSettings: ToolSettings;
   models: ModelConfig[];
   settings: Settings;
@@ -150,7 +155,16 @@ interface AppState {
   addAgent: (agent: Omit<Agent, 'id' | 'createdAt'>) => void;
   updateAgent: (id: string, patch: Partial<Agent>) => void;
   deleteAgent: (id: string) => void;
+
+  addKnowledge: (item: Omit<Knowledge, 'id' | 'createdAt'>) => void;
+  updateKnowledge: (id: string, patch: Partial<Knowledge>) => void;
+  deleteKnowledge: (id: string) => void;
+
+  addMemory: (fact: string) => void;
+  removeMemory: (index: number) => void;
+
   updateToolSettings: (patch: Partial<ToolSettings>) => void;
+  importChatgpt: (raw: string) => number;
 
   addModel: (model: Omit<ModelConfig, 'id'>) => string;
   updateModel: (id: string, patch: Partial<ModelConfig>) => void;
@@ -175,6 +189,8 @@ export const useStore = create<AppState>()(
       characters: [],
       plugins: [],
       agents: [],
+      knowledge: [],
+      memory: [],
       toolSettings: DEFAULT_TOOL_SETTINGS,
       models: DEFAULT_MODELS,
       settings: DEFAULT_SETTINGS,
@@ -274,7 +290,42 @@ export const useStore = create<AppState>()(
           agents: s.agents.filter((a) => a.id !== id),
           chats: s.chats.map((c) => (c.agentId === id ? { ...c, agentId: undefined } : c)),
         })),
+      addKnowledge: (item) =>
+        set((s) => ({ knowledge: [{ ...item, id: uid('knowledge_'), createdAt: Date.now() }, ...s.knowledge] })),
+      updateKnowledge: (id, patch) => set((s) => ({ knowledge: s.knowledge.map((k) => (k.id === id ? { ...k, ...patch } : k)) })),
+      deleteKnowledge: (id) =>
+        set((s) => ({
+          knowledge: s.knowledge.filter((k) => k.id !== id),
+          chats: s.chats.map((c) => ({ ...c, knowledgeIds: c.knowledgeIds?.filter((x) => x !== id) })),
+          agents: s.agents.map((a) => ({ ...a, knowledgeIds: a.knowledgeIds?.filter((x) => x !== id) })),
+        })),
+
+      addMemory: (fact) => {
+        const clean = fact.trim();
+        if (!clean) return;
+        set((s) => ({ memory: s.memory.includes(clean) ? s.memory : [...s.memory, clean] }));
+      },
+      removeMemory: (index) => set((s) => ({ memory: s.memory.filter((_, i) => i !== index) })),
+
       updateToolSettings: (patch) => set((s) => ({ toolSettings: { ...s.toolSettings, ...patch } })),
+
+      importChatgpt: (raw) => {
+        const imported = parseChatgptExport(raw);
+        if (!imported.length) throw new Error('No conversations found in export');
+        const now = Date.now();
+        const chats: Chat[] = imported.map((item) => ({
+          id: uid('chat_'),
+          title: item.title,
+          messages: item.messages.map((m) => ({ id: uid('msg_'), role: m.role, content: m.content, createdAt: m.createdAt })),
+          tags: ['imported'],
+          pinned: false,
+          modelId: get().activeModelId,
+          createdAt: now,
+          updatedAt: now,
+        }));
+        set((s) => ({ chats: [...chats, ...s.chats], activeChatId: chats[0].id, view: 'chat' }));
+        return chats.length;
+      },
 
       addModel: (model) => {
         const id = uid('model_');
@@ -308,6 +359,8 @@ export const useStore = create<AppState>()(
           characters: data.characters ?? [],
           plugins: data.plugins ?? [],
           agents: data.agents ?? [],
+          knowledge: data.knowledge ?? [],
+          memory: data.memory ?? [],
           toolSettings: { ...DEFAULT_TOOL_SETTINGS, ...data.toolSettings },
           models: data.models ?? DEFAULT_MODELS,
           settings: { ...DEFAULT_SETTINGS, ...data.settings },
@@ -327,6 +380,8 @@ export const useStore = create<AppState>()(
             characters: s.characters,
             plugins: s.plugins,
             agents: s.agents,
+            knowledge: s.knowledge,
+            memory: s.memory,
             toolSettings: s.toolSettings,
             models: s.models,
             settings: s.settings,
@@ -344,6 +399,8 @@ export const useStore = create<AppState>()(
           characters: [],
           plugins: [],
           agents: [],
+          knowledge: [],
+          memory: [],
           toolSettings: DEFAULT_TOOL_SETTINGS,
           models: DEFAULT_MODELS,
           settings: DEFAULT_SETTINGS,
@@ -361,6 +418,8 @@ export const useStore = create<AppState>()(
         characters: s.characters,
         plugins: s.plugins,
         agents: s.agents,
+        knowledge: s.knowledge,
+        memory: s.memory,
         toolSettings: s.toolSettings,
         models: s.models,
         settings: s.settings,

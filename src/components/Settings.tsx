@@ -67,6 +67,7 @@ export function Settings() {
   const setActiveModel = useStore((s) => s.setActiveModel);
   const exportData = useStore((s) => s.exportData);
   const importData = useStore((s) => s.importData);
+  const importChatgpt = useStore((s) => s.importChatgpt);
   const resetAll = useStore((s) => s.resetAll);
   const [tab, setTab] = useState<Tab>('general');
   const [editing, setEditing] = useState<ModelConfig | 'new' | null>(null);
@@ -74,6 +75,7 @@ export function Settings() {
   const [testResult, setTestResult] = useState('');
   const [testing, setTesting] = useState(false);
   const importRef = useRef<HTMLInputElement>(null);
+  const chatgptRef = useRef<HTMLInputElement>(null);
 
   const openEdit = (m?: ModelConfig) => {
     setEditing(m ?? 'new');
@@ -202,6 +204,27 @@ export function Settings() {
                 }}
               />
               <button className="btn text-red-500" onClick={() => { if (window.confirm('Reset everything? This cannot be undone.')) resetAll(); }}><Trash2 size={15} /> Reset all</button>
+            </div>
+            <div className="border-t border-ink-100 pt-4 dark:border-ink-800">
+              <p className="mb-2 text-sm text-ink-500 dark:text-ink-400">Migrate from ChatGPT: choose the <code className="rounded bg-ink-100 px-1 dark:bg-ink-800">conversations.json</code> file from your ChatGPT data export.</p>
+              <button className="btn" onClick={() => chatgptRef.current?.click()}><Upload size={15} /> Import ChatGPT export</button>
+              <input
+                ref={chatgptRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const count = importChatgpt(await file.text());
+                    window.alert(`Imported ${count} conversations.`);
+                  } catch (error) {
+                    window.alert(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+                  }
+                  e.target.value = '';
+                }}
+              />
             </div>
           </div>
         )}

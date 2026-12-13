@@ -31,6 +31,7 @@ export function Agents() {
   const updateAgent = useStore((s) => s.updateAgent);
   const deleteAgent = useStore((s) => s.deleteAgent);
   const plugins = useStore((s) => s.plugins);
+  const knowledge = useStore((s) => s.knowledge);
   const models = useStore((s) => s.models);
   const createChat = useStore((s) => s.createChat);
   const [editing, setEditing] = useState<Agent | 'new' | null>(null);
@@ -155,6 +156,29 @@ export function Agents() {
                     onClick={() => setDraft((d) => ({ ...d, pluginIds: d.pluginIds.includes(p.id) ? d.pluginIds.filter((x) => x !== p.id) : [...d.pluginIds, p.id] }))}
                   >
                     {draft.pluginIds.includes(p.id) ? '✓ ' : ''}{p.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <label className="label">Knowledge</label>
+            {knowledge.length === 0 ? (
+              <p className="text-xs text-ink-400">No knowledge entries yet. Add them in the Knowledge page.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {knowledge.map((k) => (
+                  <button
+                    key={k.id}
+                    className={clsx('chip cursor-pointer px-3 py-1.5', draft.knowledgeIds?.includes(k.id) ? 'bg-accent-500/15 text-accent-600 dark:text-accent-400' : '')}
+                    onClick={() => setDraft((d) => ({
+                      ...d,
+                      knowledgeIds: d.knowledgeIds?.includes(k.id)
+                        ? d.knowledgeIds.filter((x) => x !== k.id)
+                        : [...(d.knowledgeIds ?? []), k.id],
+                    }))}
+                  >
+                    {draft.knowledgeIds?.includes(k.id) ? '✓ ' : ''}{k.name}
                   </button>
                 ))}
               </div>

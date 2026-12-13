@@ -49,6 +49,7 @@ export interface Chat {
   systemPrompt?: string;
   modelId?: string;
   agentId?: string;
+  knowledgeIds?: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -151,8 +152,19 @@ export interface Agent {
   modelId?: string;
   pluginIds: string[];
   tools: BuiltinToolName[];
+  knowledgeIds?: string[];
   starterPrompts: string[];
   createdAt: number;
 }
 
-export type ViewName = 'chat' | 'prompts' | 'characters' | 'tools' | 'agents' | 'settings';
+/** Reusable text knowledge that can be attached to chats and agents. */
+export interface Knowledge {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+  tags: string[];
+  createdAt: number;
+}
+
+export type ViewName = 'chat' | 'prompts' | 'characters' | 'tools' | 'agents' | 'knowledge' | 'memory' | 'settings';
